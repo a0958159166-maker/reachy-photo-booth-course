@@ -1,0 +1,37 @@
+.idea/
+*.egg-info
+.python3
+__pycache__
+.tmp/
+.venv/
+.direnv/
+.envrc
+.gitattributes
+
+# Environment variables
+.env
+
+docker-compose.override.yaml
+
+*_output.json
+
+assets/*
+!assets/.gitkeep
+logs/
+
+# ===== 拍照亭（我們加的）=====
+.env
+*.bak
+*.bak[0-9]
+compose.log
+download*.log
+__pycache__/
+*.pyc
+.venv/
+# 模型和執行中產生的資料都很大，不進 repo
+models/
+data/
+style-api/api_keys.json
+style-api/usage.jsonl
+style-api/results/
+style-api/.env

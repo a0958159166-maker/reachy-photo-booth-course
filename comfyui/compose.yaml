@@ -1,0 +1,31 @@
+services:
+  comfyui:
+    container_name: comfyui
+    image: booth-comfyui:latest
+    build:
+      context: .
+      args:
+        COMFYUI_REF: ${COMFYUI_REF:-master}
+    restart: unless-stopped
+    ipc: host
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    environment:
+      - HF_TOKEN=${HF_TOKEN:-}
+    volumes:
+      - ../models/comfyui:/opt/ComfyUI/models
+      - ../data/comfyui/input:/opt/ComfyUI/input
+      - ../data/comfyui/output:/opt/ComfyUI/output
+    ports:
+      - "127.0.0.1:8188:8188"   # 只開給本機，ComfyUI 沒有密碼保護
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:8188/system_stats"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s

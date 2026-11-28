@@ -1,0 +1,19 @@
+services:
+  style-api:
+    container_name: style-api
+    image: booth-style-api:latest
+    build: .
+    restart: unless-stopped
+    environment:
+      - GEN_BACKEND=comfyui
+      - API_KEYS_FILE=/app/data/api_keys.json
+      - USAGE_LOG_FILE=/app/data/usage.jsonl
+      - COMFYUI_URLS=http://comfyui:8188
+      - COMFYUI_WORKFLOW=${COMFYUI_WORKFLOW:-workflows/example_qwen_image_edit_2511.json}
+    volumes:
+      - ../data/style-api:/app/data
+    ports:
+      - "${STYLE_API_PORT:-8100}:8100"   # 有發 Key 才能用，可以開給其他人
+    depends_on:
+      comfyui:
+        condition: service_started

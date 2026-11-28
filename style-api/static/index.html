@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>圖片風格轉換</title>
+<style>
+  :root {
+    --bg: #f6f4ef; --panel: #ffffff; --ink: #1f1d1a; --muted: #6f6a62; --line: #e3ded4;
+    --accent: #d9542b; --accent-ink: #ffffff; --chip: #f1ede5; --ok: #2f7d4f; --bad: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #171614; --panel: #211f1c; --ink: #f1ede6; --muted: #a49d92; --line: #36322c;
+            --chip: #2b2824; --accent: #f0703f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.6 system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: .02em; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  label.step { display: block; font-weight: 600; margin: 18px 0 8px; }
+  label.step:first-child { margin-top: 0; }
+  label.step span { color: var(--accent); margin-right: 6px; }
+  input[type=text], input[type=password], textarea {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--bg); color: var(--ink); font: inherit; }
+  textarea { resize: vertical; min-height: 60px; }
+  .drop { border: 2px dashed var(--line); border-radius: 12px; padding: 14px; text-align: center;
+          cursor: pointer; color: var(--muted); transition: border-color .15s; height: 230px;
+          display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
+  .drop.over, .drop:hover { border-color: var(--accent); }
+  .drop img { max-width: 100%; max-height: 170px; border-radius: 8px; display: block; margin: 0 auto 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px solid var(--line); background: var(--chip); color: var(--ink); border-radius: 999px;
+          padding: 6px 14px; cursor: pointer; font: inherit; font-size: 14px; }
+  .chip[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .seg button { flex: 1; border: 0; background: transparent; color: var(--ink); padding: 8px 6px;
+                font: inherit; font-size: 14px; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed=true] { background: var(--chip); font-weight: 600; }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .go { width: 100%; margin-top: 22px; padding: 13px; border: 0; border-radius: 12px; background: var(--accent);
+        color: var(--accent-ink); font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; }
+  .go:disabled { opacity: .5; cursor: not-allowed; }
+  .result { display: flex; flex-direction: column; min-height: 420px; }
+  .stage { flex: 1; display: flex; align-items: center; justify-content: center; border-radius: 10px;
+           background: var(--bg); border: 1px solid var(--line); overflow: hidden; min-height: 320px; }
+  .stage img { max-width: 100%; max-height: 560px; display: block; }
+  .placeholder { color: var(--muted); text-align: center; padding: 20px; }
+  .spinner { width: 34px; height: 34px; border: 3px solid var(--line); border-top-color: var(--accent);
+             border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 12px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  .status { font-size: 14px; color: var(--muted); }
+  .status.err { color: var(--bad); }
+  .status.ok { color: var(--ok); }
+  a.dl { color: var(--accent); font-weight: 600; text-decoration: none; }
+  .quota { font-size: 13px; color: var(--muted); min-height: 21px; margin-top: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>圖片風格轉換</h1>
+  <p class="sub">上傳一張圖片，選一種風格，AI 會把整張圖重新畫成那個風格。</p>
+
+  <div class="grid">
+    <section class="panel">
+      <label class="step" for="key"><span>1</span>API Key</label>
+      <input id="key" type="password" placeholder="sk_style_…" autocomplete="off">
+      <div class="quota" id="quota"></div>
+
+      <label class="step"><span>2</span>上傳圖片</label>
+      <div class="drop" id="drop" tabindex="0">
+        <div id="dropText">點這裡選擇圖片，或把圖片拖進來<br><small>JPG / PNG / WebP，10 MB 以內</small></div>
+      </div>
+      <input id="file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+
+      <label class="step"><span>3</span>選擇風格</label>
+      <div class="chips" id="styles"><span class="hint">載入風格中…</span></div>
+
+      <label class="step"><span>4</span>保留原圖程度</label>
+      <div class="seg" id="preserve">
+        <button type="button" data-v="high">高・只換畫風</button>
+        <button type="button" data-v="medium" aria-pressed="true">中・預設</button>
+        <button type="button" data-v="low">低・大膽重繪</button>
+      </div>
+
+      <label class="step" for="extra"><span>5</span>額外要求（選填）</label>
+      <textarea id="extra" maxlength="300" placeholder="例如：背景改成夜晚、人物戴上圍巾"></textarea>
+
+      <button class="go" id="go" disabled>開始轉換</button>
+    </section>
+
+    <section class="panel result">
+      <div class="stage" id="stage"><div class="placeholder">結果會顯示在這裡</div></div>
+      <div class="row">
+        <span class="status" id="status"></span>
+        <a class="dl" id="dl" hidden download="styled.png">下載圖片</a>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const state = { file: null, style: null, preserve: "medium", busy: false };
+
+function store(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
+function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+
+const keyInput = $("key");
+keyInput.value = load("style_api_key") || "";
+keyInput.addEventListener("change", () => { store("style_api_key", keyInput.value.trim()); refreshQuota(); refresh(); });
+keyInput.addEventListener("input", refresh);
+
+function authHeaders() { return { "Authorization": "Bearer " + keyInput.value.trim() }; }
+
+async function apiError(res) {
+  try { const j = await res.json(); return j.error ? j.error.message : `錯誤 ${res.status}`; }
+  catch (e) { return `錯誤 ${res.status}`; }
+}
+
+async function refreshQuota() {
+  if (!keyInput.value.trim()) { $("quota").textContent = ""; return; }
+  const res = await fetch("/v1/usage", { headers: authHeaders() });
+  if (res.ok) {
+    const u = await res.json();
+    $("quota").textContent = `${u.name}・今日剩餘 ${u.remaining} / ${u.daily_quota} 張`;
+  } else {
+    $("quota").textContent = await apiError(res);
+  }
+}
+
+async function loadStyles() {
+  const res = await fetch("/v1/styles");
+  const data = await res.json();
+  const box = $("styles");
+  box.innerHTML = "";
+  data.styles.forEach((s, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.textContent = s.name; b.dataset.id = s.id;
+    b.addEventListener("click", () => {
+      box.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", "false"));
+      b.setAttribute("aria-pressed", "true"); state.style = s.id; refresh();
+    });
+    box.appendChild(b);
+  });
+}
+
+$("preserve").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+  $("preserve").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", "false"));
+  b.setAttribute("aria-pressed", "true"); state.preserve = b.dataset.v;
+}));
+
+const drop = $("drop");
+drop.addEventListener("click", () => $("file").click());
+drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") $("file").click(); });
+drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); pick(e.dataTransfer.files[0]); });
+$("file").addEventListener("change", (e) => pick(e.target.files[0]));
+
+function pick(f) {
+  if (!f) return;
+  if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { setStatus("請選擇 JPG、PNG 或 WebP 圖片", "err"); return; }
+  if (f.size > 10 * 1024 * 1024) { setStatus("圖片超過 10 MB", "err"); return; }
+  state.file = f;
+  const url = URL.createObjectURL(f);
+  drop.innerHTML = `<img src="${url}" alt="原圖預覽"><small>${f.name}（點一下可以換一張）</small>`;
+  setStatus(""); refresh();
+}
+
+function refresh() {
+  $("go").disabled = state.busy || !state.file || !state.style || !keyInput.value.trim();
+}
+
+function setStatus(msg, cls) { const s = $("status"); s.textContent = msg; s.className = "status " + (cls || ""); }
+
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+$("go").addEventListener("click", async () => {
+  state.busy = true; refresh();
+  $("dl").hidden = true;
+  $("stage").innerHTML = `<div class="placeholder"><div class="spinner"></div>轉換中，通常需要 10–60 秒…</div>`;
+  setStatus("");
+  store("style_api_key", keyInput.value.trim());
+
+  const form = new FormData();
+  form.append("image", state.file);
+  form.append("style", state.style);
+  form.append("preserve", state.preserve);
+  form.append("extra_prompt", $("extra").value.trim());
+
+  try {
+    let res = await fetch("/v1/jobs", { method: "POST", headers: authHeaders(), body: form });
+    if (!res.ok) throw new Error(await apiError(res));
+    const job = await res.json();
+
+    const started = Date.now();
+    let info = job;
+    while (info.status === "queued" || info.status === "processing") {
+      await sleep(2500);
+      if (Date.now() - started > 5 * 60 * 1000) throw new Error("等待太久，請稍後再試");
+      res = await fetch(`/v1/jobs/${job.job_id}`, { headers: authHeaders() });
+      if (!res.ok) throw new Error(await apiError(res));
+      info = await res.json();
+    }
+    if (info.status !== "succeeded") throw new Error(info.error ? info.error.message : "轉換失敗");
+
+    res = await fetch(info.result_url, { headers: authHeaders() });
+    if (!res.ok) throw new Error(await apiError(res));
+    const url = URL.createObjectURL(await res.blob());
+    $("stage").innerHTML = `<img src="${url}" alt="轉換結果">`;
+    $("dl").href = url; $("dl").hidden = false;
+    setStatus("完成！", "ok");
+  } catch (e) {
+    $("stage").innerHTML = `<div class="placeholder">沒有產生圖片</div>`;
+    setStatus(e.message || "發生錯誤", "err");
+  } finally {
+    state.busy = false; refresh(); refreshQuota();
+  }
+});
+
+loadStyles().catch(() => { $("styles").innerHTML = `<span class="hint">風格清單載入失敗</span>`; });
+refreshQuota();
+</script>
+</body>
+</html>

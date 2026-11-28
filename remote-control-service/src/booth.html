@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reachy AI 拍照亭</title>
+<style>
+  :root {
+    --bg: #111214;
+    --panel: #1b1d21;
+    --card: #24272c;
+    --line: #34383f;
+    --text: #f2f3f5;
+    --muted: #9aa0a8;
+    --accent: #76b900;
+    --accent-dim: #4d7a00;
+    --danger: #e5484d;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  .layout { display: grid; grid-template-columns: 1fr 420px; height: 100vh; }
+  .stage { position: relative; background: #000; }
+  .stage iframe { width: 100%; height: 100%; border: 0; display: block; }
+  .panel { background: var(--panel); border-left: 1px solid var(--line);
+    display: flex; flex-direction: column; overflow-y: auto; }
+  header { padding: 20px 22px 14px; border-bottom: 1px solid var(--line); }
+  header h1 { margin: 0; font-size: 22px; letter-spacing: .02em; }
+  header h1 span { color: var(--accent); }
+  header p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+  section { padding: 16px 22px; border-bottom: 1px solid var(--line); }
+  .step { display: flex; align-items: center; gap: 10px; margin-bottom: 12px;
+    font-weight: 600; font-size: 15px; }
+  .num { width: 24px; height: 24px; border-radius: 50%; background: var(--accent);
+    color: #111; display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+  button { font: inherit; color: var(--text); background: var(--card);
+    border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+    cursor: pointer; transition: transform .08s, background .15s, border-color .15s; }
+  button:hover { border-color: var(--accent); }
+  button:active { transform: scale(.97); }
+  button:disabled { opacity: .45; cursor: default; transform: none; }
+  .primary { width: 100%; background: var(--accent); color: #111; border: 0;
+    font-size: 18px; font-weight: 700; padding: 16px; }
+  .primary:hover { background: #8ad400; }
+  .styles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .styles button { padding: 12px 6px; font-size: 15px; }
+  .styles button.chosen { background: var(--accent-dim); border-color: var(--accent); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .chips button { padding: 8px 12px; font-size: 14px; border-radius: 999px; }
+  .row { display: flex; gap: 8px; }
+  input[type=text] { flex: 1; font: inherit; color: var(--text); background: var(--card);
+    border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+  input[type=text]:focus { outline: none; border-color: var(--accent); }
+  .send { background: var(--accent); color: #111; border: 0; font-weight: 700; white-space: nowrap; }
+  .ghost { width: 100%; margin-top: 8px; color: var(--muted); }
+  .end { width: 100%; color: var(--danger); border-color: #4a2a2c; }
+  .hint { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+  .chips button.chosen { background: var(--accent-dim); border-color: var(--accent); }
+  .summary { background: var(--card); border: 1px dashed var(--line); border-radius: 12px;
+    padding: 10px 14px; margin-bottom: 10px; font-size: 15px; color: var(--muted); }
+  .summary b { color: var(--text); }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px);
+    background: #000c; border: 1px solid var(--line); padding: 10px 18px; border-radius: 999px;
+    font-size: 14px; opacity: 0; transition: .25s; pointer-events: none; z-index: 10; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.err { border-color: var(--danger); color: #ffb3b5; }
+  /* 拍照亭改造：最近作品 */
+  .gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .gallery img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px;
+    border: 1px solid var(--line); cursor: pointer; transition: transform .1s, border-color .15s; }
+  .gallery img:hover { transform: scale(1.03); border-color: var(--accent); }
+  .gallery-empty { color: var(--muted); font-size: 13px; }
+  .lightbox { position: fixed; inset: 0; background: #000d; display: none; z-index: 20;
+    align-items: center; justify-content: center; gap: 28px; padding: 24px; }
+  .lightbox.show { display: flex; }
+  .lightbox .big { max-height: 85vh; max-width: 60vw; border-radius: 16px; }
+  .lightbox .qr { display: flex; flex-direction: column; align-items: center; gap: 10px;
+    color: var(--muted); font-size: 15px; text-align: center; }
+  .lightbox .qr img { width: 220px; background: #fff; padding: 10px; border-radius: 12px; }
+  .lightbox .close { position: absolute; top: 18px; right: 22px; font-size: 18px; }
+  @media (max-width: 900px) {
+    .lightbox { flex-direction: column; }
+    .lightbox .big { max-width: 90vw; max-height: 55vh; }
+  }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; grid-template-rows: 55vh auto; height: auto; }
+    .panel { border-left: 0; border-top: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <div class="stage"><iframe id="stage" title="拍照亭畫面"></iframe></div>
+
+  <aside class="panel">
+    <header>
+      <h1>Reachy <span>AI</span> 拍照亭</h1>
+      <p>照著步驟點選，Reachy 會幫你拍一張專屬風格照</p>
+    </header>
+
+    <section>
+      <div class="step"><span class="num">1</span>叫醒 Reachy</div>
+      <button class="primary" id="startBtn">開始</button>
+      <p class="hint">站到鏡頭前，Reachy 會跟你打招呼</p>
+    </section>
+
+    <section>
+      <div class="step"><span class="num">2</span>Reachy 問你要不要拍照時</div>
+      <button class="primary" data-say="Yes, let's do it!">好，我要拍！</button>
+    </section>
+
+    <section>
+      <div class="step"><span class="num">3</span>選一個風格</div>
+      <div class="styles" id="styles"><span class="hint">讀取風格中…</span></div>
+    </section>
+
+    <section>
+      <div class="step"><span class="num">4</span>想加什麼背景或裝扮？（可不選）</div>
+      <div class="chips" id="wishChips">
+        <button data-wish="a starry galaxy background">星空</button>
+        <button data-wish="a sunny beach background">海灘</button>
+        <button data-wish="a magical forest background">森林</button>
+        <button data-wish="a neon city at night background">城市夜景</button>
+        <button data-wish="wearing a wizard hat">巫師帽</button>
+        <button data-wish="wearing a superhero cape">超級英雄披風</button>
+      </div>
+      <input type="text" id="wish" placeholder="或自己輸入，例如：櫻花樹下" style="width:100%">
+    </section>
+
+    <section>
+      <div class="step"><span class="num">5</span>Reachy 問你風格時按下</div>
+      <div class="summary" id="summary">還沒選風格</div>
+      <button class="primary" id="confirmBtn" disabled>確定，開始拍！</button>
+    </section>
+
+    <section>
+      <div class="step">跟 Reachy 說其他話</div>
+      <div class="chips">
+        <button data-say="No, that's all. Take the photo!">沒有了，拍吧！</button>
+        <button data-say="Hi Reachy, I want to take a photo!">打招呼</button>
+        <button data-say="Yes">好</button>
+        <button data-say="No">不要</button>
+      </div>
+      <div class="row">
+        <input type="text" id="free" placeholder="回答 Reachy 的其他問題">
+        <button class="send" id="freeBtn">送出</button>
+      </div>
+    </section>
+
+    <section>
+      <div class="step">最近作品 <span class="hint" style="margin:0 0 0 auto">點一下放大，可補掃 QR code</span></div>
+      <div class="gallery" id="gallery"></div>
+      <p class="gallery-empty" id="galleryEmpty">還沒有作品，拍一張就會出現在這裡</p>
+    </section>
+
+    <section>
+      <button class="end" data-say="I'm done, thank you. Goodbye!">結束</button>
+    </section>
+  </aside>
+</div>
+<div class="toast" id="toast"></div>
+
+<div class="lightbox" id="lightbox">
+  <button class="close" id="lightboxClose">✕ 關閉</button>
+  <img class="big" id="lightboxImg" alt="作品">
+  <div class="qr" id="lightboxQr"><img id="lightboxQrImg" alt="QR code">手機掃這裡下載</div>
+</div>
+<script>
+  const stage = document.getElementById("stage");
+  stage.src = `${location.protocol}//${location.hostname}:3001`;
+
+  const toastEl = document.getElementById("toast");
+  let toastTimer;
+  function toast(msg, isErr = false) {
+    toastEl.textContent = msg;
+    toastEl.classList.toggle("err", isErr);
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2500);
+  }
+
+  async function post(url, body) {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  }
+
+  async function say(text, label) {
+    if (!text.trim()) return;
+    try {
+      await post("/api/say", { text });
+      toast(`已告訴 Reachy：${label || text}`);
+    } catch (e) {
+      toast(`送出失敗：${e.message}`, true);
+    }
+  }
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  document.getElementById("startBtn").addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      await post("/api/trigger-command", { command: "Start" });
+      toast("Reachy 醒來中…");
+      await sleep(5000);
+      await post("/api/trigger-command", { command: "UserDisappeared" });
+      toast("Reachy 正在找你，請站到鏡頭前");
+      await sleep(4000);
+      await say("Hi Reachy, I want to take a photo!", "我想拍照");
+    } catch (err) {
+      toast(`啟動失敗：${err.message}`, true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  document.querySelectorAll("[data-say]").forEach((btn) =>
+    btn.addEventListener("click", () => say(btn.dataset.say, btn.textContent.trim()))
+  );
+
+  function bindInput(inputId, btnId) {
+    const input = document.getElementById(inputId);
+    const send = () => { say(input.value); input.value = ""; };
+    document.getElementById(btnId).addEventListener("click", send);
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") send(); });
+  }
+  bindInput("free", "freeBtn");
+
+  // 風格 + 額外要求：先選好，最後一次送出
+  let chosenStyle = null;   // {id, name}
+  let chosenWish = null;    // {text, label}
+  const wishInput = document.getElementById("wish");
+  const summary = document.getElementById("summary");
+  const confirmBtn = document.getElementById("confirmBtn");
+
+  function currentWish() {
+    const typed = wishInput.value.trim();
+    if (typed) return { text: typed, label: typed };
+    return chosenWish;
+  }
+
+  function updateSummary() {
+    const wish = currentWish();
+    if (!chosenStyle) {
+      summary.textContent = "還沒選風格";
+    } else {
+      summary.innerHTML = `風格：<b>${chosenStyle.name}</b>　額外要求：<b>${wish ? wish.label : "不用"}</b>`;
+    }
+    confirmBtn.disabled = !chosenStyle;
+  }
+
+  document.querySelectorAll("#wishChips button").forEach((b) =>
+    b.addEventListener("click", () => {
+      const already = b.classList.contains("chosen");
+      document.querySelectorAll("#wishChips button").forEach((x) => x.classList.remove("chosen"));
+      chosenWish = already ? null : { text: b.dataset.wish, label: b.textContent.trim() };
+      if (!already) b.classList.add("chosen");
+      wishInput.value = "";
+      updateSummary();
+    })
+  );
+  wishInput.addEventListener("input", () => {
+    if (wishInput.value.trim()) {
+      document.querySelectorAll("#wishChips button").forEach((x) => x.classList.remove("chosen"));
+      chosenWish = null;
+    }
+    updateSummary();
+  });
+
+  confirmBtn.addEventListener("click", async () => {
+    if (!chosenStyle) return;
+    const wish = currentWish();
+    const text = wish
+      ? `I'd like the ${chosenStyle.id} style, with ${wish.text}.`
+      : `I'd like the ${chosenStyle.id} style, nothing extra, keep it simple.`;
+    confirmBtn.disabled = true;
+    await say(text, `${chosenStyle.name}${wish ? "＋" + wish.label : ""}`);
+    toast("Reachy 準備幫你拍照，請看鏡頭！");
+    setTimeout(() => { confirmBtn.disabled = !chosenStyle; }, 8000);
+  });
+
+  async function loadStyles() {
+    const box = document.getElementById("styles");
+    try {
+      const res = await fetch("/api/styles");
+      const data = await res.json();
+      if (!data.styles || !data.styles.length) throw new Error(data.error || "沒有風格");
+      box.innerHTML = "";
+      data.styles.forEach((s) => {
+        const b = document.createElement("button");
+        b.textContent = s.name;
+        b.title = s.id;
+        b.addEventListener("click", () => {
+          box.querySelectorAll("button").forEach((x) => x.classList.remove("chosen"));
+          b.classList.add("chosen");
+          chosenStyle = { id: s.id, name: s.name };
+          updateSummary();
+        });
+        box.appendChild(b);
+      });
+    } catch (e) {
+      box.innerHTML = `<span class="hint">讀不到風格清單（${e.message}），請確認風格 API 有啟動</span>`;
+    }
+  }
+  loadStyles();
+
+  // ===== 拍照亭改造：最近作品（從 ui-server 讀，只存在記憶體，重開就清空） =====
+  const RECENT_API = `${location.protocol}//${location.hostname}:9000/api/recent`;
+  const gallery = document.getElementById("gallery");
+  const galleryEmpty = document.getElementById("galleryEmpty");
+  const lightbox = document.getElementById("lightbox");
+  let lastRecentKey = "";
+
+  function openWork(work) {
+    document.getElementById("lightboxImg").src = work.image;
+    const qr = document.getElementById("lightboxQr");
+    if (work.qr_code) {
+      document.getElementById("lightboxQrImg").src = work.qr_code;
+      qr.style.display = "";
+    } else {
+      qr.style.display = "none";
+    }
+    lightbox.classList.add("show");
+  }
+  lightbox.addEventListener("click", (e) => {
+    if (e.target === lightbox || e.target.id === "lightboxClose") lightbox.classList.remove("show");
+  });
+
+  async function loadRecent() {
+    try {
+      const works = await (await fetch(RECENT_API, { cache: "no-store" })).json();
+      const key = works.map((w) => w.created_at).join(",");
+      if (key === lastRecentKey) return;
+      lastRecentKey = key;
+      gallery.innerHTML = "";
+      works.forEach((work) => {
+        const img = document.createElement("img");
+        img.src = work.image;
+        img.alt = "作品";
+        img.loading = "lazy";
+        img.addEventListener("click", () => openWork(work));
+        gallery.appendChild(img);
+      });
+      galleryEmpty.style.display = works.length ? "none" : "";
+    } catch (e) {
+      // ui-server 還沒開好就先略過，下次再試
+    }
+  }
+  loadRecent();
+  setInterval(loadRecent, 8000);
+</script>
+</body>
+</html>

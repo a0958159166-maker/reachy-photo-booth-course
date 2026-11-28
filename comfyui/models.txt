@@ -1,0 +1,8 @@
+# 子資料夾  Hugging Face repo  檔案路徑
+# download_models.py 只會下載工作流程裡真的有用到的檔案
+# 來源：https://docs.comfy.org/tutorials/image/qwen/qwen-image-edit-2511
+diffusion_models  Comfy-Org/Qwen-Image-Edit_ComfyUI       split_files/diffusion_models/qwen_image_edit_2511_bf16.safetensors
+diffusion_models  Comfy-Org/Qwen-Image-Edit_ComfyUI       split_files/diffusion_models/qwen_image_edit_2511_int8_convrot.safetensors
+text_encoders     Comfy-Org/HunyuanVideo_1.5_repackaged   split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors
+vae               Comfy-Org/Qwen-Image_ComfyUI            split_files/vae/qwen_image_vae.safetensors
+loras             lightx2v/Qwen-Image-Edit-2511-Lightning  Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors

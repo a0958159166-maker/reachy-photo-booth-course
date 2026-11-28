@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+services:
+  camera:
+    restart: unless-stopped
+    container_name: camera
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    image: camera:latest
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    develop:
+      watch:
+        - action: rebuild
+          path: ./pyproject.toml
+        - action: sync+restart
+          path: ./src
+          target: /app/src
+    build:
+      context: ..
+      dockerfile: camera-service/Dockerfile
+    ports:
+      - 7071:7071
+    devices:
+      - /dev:/dev
+    volumes:
+      - /dev:/dev
+    configs:
+      - source: config_camera
+        target: /config.yaml
+configs:
+  config_camera:
+    content: |
+      camera_serial_or_url: "${CAMERA_SOURCE:-}"
+      streaming_resolution:
+        width: ${CAMERA_WIDTH:-1920}
+        height: ${CAMERA_HEIGHT:-1080}
